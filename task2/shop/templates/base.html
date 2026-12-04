@@ -1,0 +1,38 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Тропа{% endblock %}</title>
+    <link rel="icon" href="{% static 'app.ico' %}">
+    <style>
+        body { font-family: Arial, sans-serif; font-size: 16px; background: white; margin: 16px; }
+        header { display: flex; align-items: center; gap: 16px; }
+        .logo { width: 100px; }
+        .main-card { display: flex; align-items: center; gap: 16px; margin: 10px 0; padding: 10px; border: 1px solid #999; max-width: 950px; }
+        .product-pic { width: 120px; height: 110px; object-fit: contain; }
+        .product-info { flex: 1; line-height: 1.5; }
+        .manufacturer { width: 140px; }
+        .price { min-width: 125px; }
+        .sub-bg { background: #E5F1EA; }
+        .low-stock { background: #FFC5AD; }
+        .accent { padding: 8px 12px; color: white; background: #24684D; text-decoration: none; }
+        h1 { font-size: 24px; }
+        @media (max-width: 650px) {
+            .main-card { flex-wrap: wrap; gap: 10px; }
+            .product-pic { width: 85px; height: 85px; }
+            .manufacturer { width: auto; }
+            .product-info { flex-basis: 100%; }
+        }
+    </style>
+</head>
+<body>
+<header>
+    <img src="{% static 'logo.png' %}" alt="Логотип Тропа" class="logo">
+    <b>Тропа</b>
+    <a href="{% url 'main' %}" class="accent">Обновить</a>
+</header>
+{% block content %}{% endblock %}
+</body>
+</html>

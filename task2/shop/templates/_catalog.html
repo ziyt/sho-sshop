@@ -1,0 +1,16 @@
+{% load static %}
+{% for product in products %}
+<div class="main-card {{ product.bg_class }}">
+    <img class="product-pic" src="{% static product.image_file %}" alt="{{ product.product_name }}">
+    <div class="manufacturer">{{ product.manufacturer.manufacturer_name }}</div>
+    <div class="product-info">
+        <b>{{ product.product_name }}</b>
+        <div>Категория: {{ product.subcategory.category.category_name }}</div>
+        <div>Количество: {{ product.count_as_word }}</div>
+        <div>Материал: {{ product.material }}</div>
+    </div>
+    <div class="price"><b>{{ product.price|floatformat:2 }} ₽</b></div>
+</div>
+{% empty %}
+<p>В каталоге пока нет товаров.</p>
+{% endfor %}
