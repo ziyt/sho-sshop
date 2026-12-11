@@ -62,7 +62,7 @@
     <a href="{% url 'main' %}">Каталог</a>
     {% if shop_user %}
         <a href="{% url 'cart' %}">Корзина</a>
-        {% block staff_navigation %}{% endblock %}
+        {% if shop_user.is_staff %}<a href="{% url 'orders' %}">Заказы</a>{% endif %}
         <form method="post" action="{% url 'logout' %}" class="inline">{% csrf_token %}<button type="submit">Выйти</button></form>
     {% else %}<a href="{% url 'login' %}" class="accent">Войти</a>{% endif %}
 </nav>

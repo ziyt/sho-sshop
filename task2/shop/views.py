@@ -7,8 +7,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from .context_processors import current_user
-from .database import create_order
-from .models import Category, Product, StockItem, User
+from .database import create_order, edit_order
+from .models import Category, Order, OrderItem, Product, StockItem, User
 
 
 def user_required(view):
@@ -131,7 +131,17 @@ def cart_view(request):
                     raise ValueError('Укажите целое количество от 1 до доступного остатка.')
                 cart[stock_id] = quantity
             elif action == 'checkout':
-                order_id = create_order(current_user(request).pk, [
+                user = current_user(request)
+                client = user
+                if user.is_staff:
+                    client_id = request.POST.get('client_id', '')
+                    client = User.objects.filter(
+                        pk=int(client_id) if client_id.isdecimal() else None,
+                        role__role_name='Авторизованный пользователь',
+                    ).first()
+                    if client is None:
+                        raise ValueError('Выберите клиента, на имя которого оформляется заказ.')
+                order_id = create_order(client.pk, [
                     (int(stock_id), quantity) for stock_id, quantity in cart.items()
                 ], db_path=settings.DATABASES['default']['NAME'])
                 cart = {}
@@ -145,4 +155,73 @@ def cart_view(request):
         except sqlite3.Error:
             messages.error(request, 'Не удалось сохранить заказ. Обновите страницу и повторите попытку.')
     rows, total = cart_rows(request)
-    return render(request, 'cart.html', {'rows': rows, 'total': total})
+    clients = User.objects.filter(role__role_name='Авторизованный пользователь').order_by('last_name') if current_user(request).is_staff else []
+    return render(request, 'cart.html', {'rows': rows, 'total': total, 'clients': clients})
+
+
+def role_required(admin=False):
+    def decorator(view):
+        @user_required
+        @wraps(view)
+        def wrapped(request, *args, **kwargs):
+            user = current_user(request)
+            if not user.is_staff or (admin and not user.is_admin):
+                return render(request, 'forbidden.html', status=403)
+            return view(request, *args, **kwargs)
+        return wrapped
+    return decorator
+
+
+@role_required()
+def orders_view(request):
+    orders = Order.objects.select_related('user').order_by('-order_date', '-order_id')
+    return render(request, 'orders.html', {'orders': orders})
+
+
+@role_required()
+def order_view(request, order_id):
+    order = get_object_or_404(Order.objects.select_related('user'), pk=order_id)
+    items = order.orderitem_set.select_related('stock_item__product__manufacturer', 'stock_item__variant')
+    rows = [{'item': item, 'subtotal': item.quantity * item.unit_price} for item in items]
+    total = sum(row['subtotal'] for row in rows)
+    return render(request, 'order.html', {'order': order, 'rows': rows, 'total': total})
+
+
+@role_required()
+def order_delete_view(request, order_id):
+    order = get_object_or_404(Order, pk=order_id)
+    if request.method == 'POST':
+        try:
+            edit_order(order_id, 'delete', db_path=settings.DATABASES['default']['NAME'])
+            messages.success(request, 'Заказ удалён. Товары возвращены в доступный остаток.')
+            return redirect('orders')
+        except (ValueError, sqlite3.Error):
+            messages.error(request, 'Не удалось удалить заказ. Обновите страницу и повторите попытку.')
+    return render(request, 'confirm.html', {'order': order})
+
+
+@role_required(admin=True)
+def order_item_delete_view(request, order_id, item_id):
+    item = get_object_or_404(OrderItem.objects.select_related('order', 'stock_item__product'), pk=item_id, order_id=order_id)
+    if request.method == 'POST':
+        try:
+            edit_order(order_id, 'remove_item', item_id=item_id, db_path=settings.DATABASES['default']['NAME'])
+            messages.success(request, 'Позиция удалена. Товар возвращён в доступный остаток.')
+            return redirect('order', order_id=order_id)
+        except (ValueError, sqlite3.Error):
+            messages.error(request, 'Не удалось удалить позицию. Обновите страницу и повторите попытку.')
+    return render(request, 'confirm.html', {'order': item.order, 'item': item})
+
+
+@role_required(admin=True)
+@require_POST
+def order_date_view(request, order_id):
+    get_object_or_404(Order, pk=order_id)
+    try:
+        edit_order(order_id, 'date', new_date=request.POST.get('order_date'), db_path=settings.DATABASES['default']['NAME'])
+        messages.success(request, 'Дата заказа изменена.')
+    except ValueError as error:
+        messages.error(request, str(error))
+    except sqlite3.Error:
+        messages.error(request, 'Не удалось изменить дату. Повторите попытку.')
+    return redirect('order', order_id=order_id)

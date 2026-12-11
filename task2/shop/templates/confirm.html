@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}Тропа — подтверждение удаления{% endblock %}
+{% block content %}
+<h1>⚠ Подтверждение удаления</h1>
+{% if item %}<p>Удалить позицию «{{ item.stock_item.product.product_name }}» из заказа № {{ order.pk }}?</p>
+{% else %}<p>Удалить заказ № {{ order.pk }} целиком?</p>{% endif %}
+<p>Удаление нельзя отменить. Количество удалённых товаров будет возвращено в доступный остаток.</p>
+<form method="post" class="actions">{% csrf_token %}
+    <button type="submit" class="accent">Да, удалить</button>
+    <a href="{% url 'order' order.pk %}">Отмена — назад к заказу</a>
+</form>
+{% endblock %}

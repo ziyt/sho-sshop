@@ -92,3 +92,44 @@ def create_order(user_id, items, db_path=DATABASE):
         connection.close()
 
 
+
+def edit_order(order_id, action, db_path=DATABASE, item_id=None, new_date=None):
+    connection = sqlite3.connect(db_path)
+    try:
+        connection.execute('PRAGMA foreign_keys = ON')
+        connection.execute('BEGIN IMMEDIATE')
+        if not connection.execute('SELECT 1 FROM Orders WHERE order_id = ?', (order_id,)).fetchone():
+            raise ValueError('Заказ не найден. Обновите список заказов.')
+        if action == 'date':
+            try:
+                value = date.fromisoformat(new_date).isoformat()
+            except (ValueError, TypeError):
+                raise ValueError('Укажите корректную дату заказа.')
+            connection.execute('UPDATE Orders SET order_date = ? WHERE order_id = ?', (value, order_id))
+        elif action in ('delete', 'remove_item'):
+            query = 'SELECT stock_item_id, quantity FROM OrderItems WHERE order_id = ?'
+            args = [order_id]
+            if action == 'remove_item':
+                query += ' AND order_item_id = ?'
+                args.append(item_id)
+            rows = connection.execute(query, args).fetchall()
+            if action == 'remove_item' and not rows:
+                raise ValueError('Позиция не найдена в этом заказе.')
+            for stock_id, quantity in rows:
+                connection.execute(
+                    'UPDATE StockItems SET available_quantity = available_quantity + ? WHERE stock_item_id = ?',
+                    (quantity, stock_id)
+                )
+            if action == 'delete':
+                connection.execute('DELETE FROM OrderItems WHERE order_id = ?', (order_id,))
+                connection.execute('DELETE FROM Orders WHERE order_id = ?', (order_id,))
+            else:
+                connection.execute('DELETE FROM OrderItems WHERE order_item_id = ? AND order_id = ?', (item_id, order_id))
+        else:
+            raise ValueError('Неизвестное действие с заказом.')
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()

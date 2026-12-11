@@ -19,10 +19,16 @@
     </tr>{% endfor %}</tbody>
 </table></div>
 <p><b>Итого: {{ total|floatformat:2 }} ₽</b></p>
-<p>Заказ будет оформлен на {{ shop_user.full_name }}. Учебная дата заказа: 01.06.2027.</p>
+<p>{% if not shop_user.is_staff %}Заказ будет оформлен на {{ shop_user.full_name }}. {% endif %}Учебная дата заказа: 01.06.2027.</p>
 <form method="post" class="actions">{% csrf_token %}
+    {% if shop_user.is_staff %}<label>Клиент
+        <select name="client_id" required>
+            <option value="">Выберите клиента</option>
+            {% for client in clients %}<option value="{{ client.pk }}" {% if request.POST.client_id == client.pk|stringformat:'s' %}selected{% endif %}>{{ client.full_name }}</option>{% endfor %}
+        </select>
+    </label>{% endif %}
     <button type="submit" name="action" value="checkout" class="accent">Подтвердить заказ</button>
-    <button type="submit" name="action" value="clear">Отказаться от заказа</button>
+    <button type="submit" name="action" value="clear" formnovalidate>Отказаться от заказа</button>
 </form>
 {% else %}<p>Корзина пуста. Выберите товары в каталоге.</p>{% endif %}
 <p><a href="{% url 'main' %}">Назад в каталог</a></p>

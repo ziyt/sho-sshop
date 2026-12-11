@@ -148,3 +148,86 @@ class ShopTests(unittest.TestCase):
         token = browser.cookies['csrftoken'].value
         self.assertEqual(browser.post('/login/', {'login': 'l.drozdova', 'csrfmiddlewaretoken': token}).status_code, 302)
         self.assertEqual(browser.post('/products/2/', {'stock_id': 5, 'quantity': 1}).status_code, 403)
+
+    def new_order(self):
+        return create_order(12, [(5, 2), (6, 1)], self.db_path)
+
+    def test_customer_cannot_access_orders_or_create_for_someone_else(self):
+        self.login()
+        order_id = self.new_order()
+        item = OrderItem.objects.filter(order_id=order_id).first()
+        for url in [f'/orders/', f'/orders/{order_id}/', f'/orders/{order_id}/delete/', f'/orders/{order_id}/date/', f'/orders/{order_id}/items/{item.pk}/delete/']:
+            self.assertEqual(self.client.post(url).status_code, 403)
+        self.add()
+        self.client.post('/cart/', {'action': 'checkout', 'client_id': 13})
+        self.assertEqual(Order.objects.order_by('-order_id').first().user_id, 12)
+
+    def test_manager_creates_order_for_client_and_views_composition(self):
+        self.login('o.nosova')
+        self.add(quantity=2)
+        response = self.client.post('/cart/', {'action': 'checkout'})
+        self.assertIn('Выберите клиента', response.content.decode())
+        self.client.post('/cart/', {'action': 'checkout', 'client_id': 13})
+        order = Order.objects.order_by('-order_id').first()
+        self.assertEqual(order.user_id, 13)
+        response = self.client.get('/orders/')
+        self.assertIn(order.user.full_name, response.content.decode())
+        response = self.client.get(f'/orders/{order.pk}/')
+        self.assertIn('Итого:', response.content.decode())
+        self.assertIn('Рюкзак Тест', response.content.decode())
+        self.assertNotContainsText(response, 'Сохранить дату')
+        self.assertNotContainsText(response, 'Удалить позицию')
+
+    def test_manager_cannot_edit_date_or_delete_line_even_by_direct_url(self):
+        self.login('o.nosova')
+        order_id = self.new_order()
+        item = OrderItem.objects.filter(order_id=order_id).first()
+        response = self.client.post(f'/orders/{order_id}/date/', {'order_date': '2027-06-02'})
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.client.post(f'/orders/{order_id}/items/{item.pk}/delete/').status_code, 403)
+        self.assertEqual(Order.objects.get(pk=order_id).order_date, '2027-06-01')
+        self.assertTrue(OrderItem.objects.filter(pk=item.pk).exists())
+
+    def test_delete_order_requires_confirmation_and_restores_stock_once(self):
+        self.login('o.nosova')
+        order_id = self.new_order()
+        response = self.client.get(f'/orders/{order_id}/delete/')
+        self.assertIn('Удаление нельзя отменить', response.content.decode())
+        self.assertTrue(Order.objects.filter(pk=order_id).exists())
+        self.client.post(f'/orders/{order_id}/delete/')
+        self.assertFalse(Order.objects.filter(pk=order_id).exists())
+        self.assertFalse(OrderItem.objects.filter(order_id=order_id).exists())
+        self.assertEqual(StockItem.objects.get(pk=5).available_quantity, 5)
+        self.assertEqual(StockItem.objects.get(pk=6).available_quantity, 5)
+        self.assertEqual(self.client.post(f'/orders/{order_id}/delete/').status_code, 404)
+        self.assertEqual(StockItem.objects.get(pk=5).available_quantity, 5)
+
+    def test_admin_changes_date_and_removes_only_selected_item(self):
+        self.login('m.belov')
+        order_id = self.new_order()
+        item = OrderItem.objects.get(order_id=order_id, stock_item_id=5)
+        response = self.client.get(f'/orders/{order_id}/')
+        self.assertIn('Сохранить дату', response.content.decode())
+        self.client.post(f'/orders/{order_id}/date/', {'order_date': '2027-06-02'})
+        self.assertEqual(Order.objects.get(pk=order_id).order_date, '2027-06-02')
+        self.client.post(f'/orders/{order_id}/date/', {'order_date': 'invalid'})
+        self.assertEqual(Order.objects.get(pk=order_id).order_date, '2027-06-02')
+        self.client.get(f'/orders/{order_id}/items/{item.pk}/delete/')
+        self.assertTrue(OrderItem.objects.filter(pk=item.pk).exists())
+        self.client.post(f'/orders/{order_id}/items/{item.pk}/delete/')
+        self.assertFalse(OrderItem.objects.filter(pk=item.pk).exists())
+        self.assertEqual(StockItem.objects.get(pk=5).available_quantity, 5)
+        self.assertEqual(StockItem.objects.get(pk=6).available_quantity, 4)
+        self.assertEqual(OrderItem.objects.filter(order_id=order_id).count(), 1)
+
+    def test_order_total_uses_saved_price_and_lines_belong_to_order(self):
+        self.login('m.belov')
+        first = self.new_order()
+        other = self.new_order()
+        item = OrderItem.objects.filter(order_id=other).first()
+        self.assertEqual(self.client.post(f'/orders/{first}/items/{item.pk}/delete/').status_code, 404)
+        expected = sum(item.quantity * item.unit_price for item in OrderItem.objects.filter(order_id=first))
+        with sqlite3.connect(self.db_path) as db:
+            db.execute('UPDATE Products SET base_price = 99999 WHERE product_id = 2')
+        response = self.client.get(f'/orders/{first}/')
+        self.assertEqual(response.context['total'], expected)

@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block title %}Тропа — заказ № {{ order.pk }}{% endblock %}
+{% block content %}
+<h1>Заказ № {{ order.pk }}</h1>
+<p>Дата: {{ order.order_date }}. Клиент: {{ order.user.full_name }}.</p>
+{% if shop_user.is_admin %}
+<form method="post" action="{% url 'order_date' order.pk %}" class="actions">{% csrf_token %}
+    <label>Дата заказа <input type="date" name="order_date" value="{{ order.order_date }}" required></label>
+    <button type="submit">Сохранить дату</button>
+</form>
+{% endif %}
+<div class="table-wrap"><table>
+    <thead><tr><th>Модель</th><th>Производитель</th><th>Исполнение</th><th>Количество</th><th>Цена за единицу</th><th>Сумма</th>{% if shop_user.is_admin %}<th>Действие</th>{% endif %}</tr></thead>
+    <tbody>{% for row in rows %}<tr>
+        <td>{{ row.item.stock_item.product.product_name }}</td>
+        <td>{{ row.item.stock_item.product.manufacturer.manufacturer_name }}</td>
+        <td>{{ row.item.stock_item.variant.variant_name }}</td>
+        <td>{{ row.item.quantity }}</td><td>{{ row.item.unit_price|floatformat:2 }} ₽</td><td>{{ row.subtotal|floatformat:2 }} ₽</td>
+        {% if shop_user.is_admin %}<td><a href="{% url 'order_item_delete' order.pk row.item.pk %}">Удалить позицию</a></td>{% endif %}
+    </tr>{% empty %}<tr><td colspan="6">В заказе нет позиций.</td></tr>{% endfor %}</tbody>
+</table></div>
+<p><b>Итого: {{ total|floatformat:2 }} ₽</b></p>
+<p><a href="{% url 'orders' %}">Назад к списку заказов</a> · <a href="{% url 'order_delete' order.pk %}">Удалить заказ</a></p>
+{% endblock %}
