@@ -2,7 +2,65 @@
 {% block title %}Тропа — каталог туристического снаряжения{% endblock %}
 {% block content %}
 <h1>Каталог товаров</h1>
-<div id="product-list">
-    {% include '_catalog.html' %}
-</div>
+{% if shop_user %}
+<form id="filters" class="filters" method="get">
+    <label>Поиск по названию и описанию
+        <input type="search" name="q" value="{{ search }}" placeholder="Название или описание">
+    </label>
+    <label>Категория
+        <select name="category">
+            <option value="">Все категории</option>
+            {% for item in categories %}<option value="{{ item.pk }}" {% if category == item.pk|stringformat:'s' %}selected{% endif %}>{{ item.category_name }}</option>{% endfor %}
+        </select>
+    </label>
+    <label>Сортировка
+        <select name="sort">
+            <option value="">По порядку</option>
+            <option value="price_asc" {% if sort == 'price_asc' %}selected{% endif %}>Цена по возрастанию</option>
+            <option value="price_desc" {% if sort == 'price_desc' %}selected{% endif %}>Цена по убыванию</option>
+        </select>
+    </label>
+    <noscript><button type="submit">Применить</button></noscript>
+</form>
+<p id="search-status" role="status" aria-live="polite"></p>
+{% else %}<p>Войдите по логину, чтобы искать товары и оформлять заказы.</p>{% endif %}
+<div id="product-list">{% include '_catalog.html' %}</div>
+{% if shop_user %}
+<script>
+    const filters = document.getElementById('filters');
+    const list = document.getElementById('product-list');
+    const status = document.getElementById('search-status');
+    let timer;
+    let controller;
+    async function refreshCatalog() {
+        if (controller) controller.abort();
+        controller = new AbortController();
+        const active = controller;
+        const params = new URLSearchParams(new FormData(filters));
+        list.setAttribute('aria-busy', 'true');
+        try {
+            const response = await fetch('?' + params, {
+                headers: {'X-Requested-With': 'XMLHttpRequest'}, signal: active.signal
+            });
+            if (!response.ok) throw new Error('Ошибка загрузки');
+            const html = await response.text();
+            if (active !== controller) return;
+            list.innerHTML = html;
+            history.replaceState(null, '', '?' + params);
+            status.textContent = '';
+        } catch (error) {
+            if (error.name !== 'AbortError') status.textContent = 'Не удалось обновить каталог. Повторите поиск.';
+        } finally {
+            if (active === controller) list.removeAttribute('aria-busy');
+        }
+    }
+    filters.addEventListener('submit', event => {event.preventDefault(); refreshCatalog();});
+    filters.addEventListener('input', () => {
+        if (controller) controller.abort();
+        clearTimeout(timer);
+        timer = setTimeout(refreshCatalog, 250);
+    });
+    filters.addEventListener('change', () => {clearTimeout(timer); refreshCatalog();});
+</script>
+{% endif %}
 {% endblock %}

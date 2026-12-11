@@ -7,9 +7,16 @@
     <title>{% block title %}Тропа{% endblock %}</title>
     <link rel="icon" href="{% static 'app.ico' %}">
     <style>
-        body { font-family: Arial, sans-serif; font-size: 16px; background: white; margin: 16px; }
-        header { display: flex; align-items: center; gap: 16px; }
-        .logo { width: 100px; }
+        body { font-family: Arial, sans-serif; font-size: 16px; background: #FFFFFF; margin: 16px; color: #222; }
+        header { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
+        .logo { width: 100px; height: auto; }
+        .user { margin-left: auto; }
+        nav { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
+        a { color: #24684D; }
+        button, input, select { font: inherit; padding: 8px; max-width: 100%; box-sizing: border-box; }
+        button { cursor: pointer; }
+        button:disabled { cursor: default; opacity: .6; }
+        a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #24684D; outline-offset: 3px; }
         .main-card { display: flex; align-items: center; gap: 16px; margin: 10px 0; padding: 10px; border: 1px solid #999; max-width: 950px; }
         .product-pic { width: 120px; height: 110px; object-fit: contain; }
         .product-info { flex: 1; line-height: 1.5; }
@@ -17,13 +24,27 @@
         .price { min-width: 125px; }
         .sub-bg { background: #E5F1EA; }
         .low-stock { background: #FFC5AD; }
-        .accent { padding: 8px 12px; color: white; background: #24684D; text-decoration: none; }
+        .accent { display: inline-block; padding: 8px 12px; border: 1px solid #24684D; color: white; background: #24684D; text-decoration: none; }
         h1 { font-size: 24px; }
+        h2 { font-size: 20px; }
+        .filters, .actions { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 16px 0; }
+        label { display: inline-flex; flex-direction: column; gap: 5px; }
+        .inline { display: inline; }
+        .message { max-width: 950px; margin: 12px 0; padding: 12px; border: 1px solid #24684D; background: #E5F1EA; }
+        .message.error { background: #FFC5AD; border-color: #9c3e1c; }
+        .table-wrap { overflow-x: auto; }
+        table { border-collapse: collapse; width: 100%; max-width: 1100px; margin: 16px 0; }
+        th, td { padding: 10px; text-align: left; vertical-align: top; border: 1px solid #aaa; }
+        th { background: #E5F1EA; }
+        input[type=number] { width: 100px; }
+        .detail { max-width: 950px; line-height: 1.6; }
         @media (max-width: 650px) {
             .main-card { flex-wrap: wrap; gap: 10px; }
             .product-pic { width: 85px; height: 85px; }
             .manufacturer { width: auto; }
             .product-info { flex-basis: 100%; }
+            .user { margin-left: 0; width: 100%; }
+            .filters label { width: 100%; }
         }
     </style>
 </head>
@@ -31,8 +52,28 @@
 <header>
     <img src="{% static 'logo.png' %}" alt="Логотип Тропа" class="logo">
     <b>Тропа</b>
-    <a href="{% url 'main' %}" class="accent">Обновить</a>
+    <div class="user">
+        {% if shop_user %}
+            {{ shop_user.full_name }}<br><small>{{ shop_user.role.role_name }}</small>
+        {% else %}Гость{% endif %}
+    </div>
 </header>
-{% block content %}{% endblock %}
+<nav aria-label="Главное меню">
+    <a href="{% url 'main' %}">Каталог</a>
+    {% if shop_user %}
+        <a href="{% url 'cart' %}">Корзина</a>
+        {% block staff_navigation %}{% endblock %}
+        <form method="post" action="{% url 'logout' %}" class="inline">{% csrf_token %}<button type="submit">Выйти</button></form>
+    {% else %}<a href="{% url 'login' %}" class="accent">Войти</a>{% endif %}
+</nav>
+<div aria-live="polite">
+{% for message in messages %}
+    <div class="message {{ message.tags }}" role="{% if message.tags == 'error' %}alert{% else %}status{% endif %}">
+        <strong>{% if message.tags == 'error' %}⚠ Ошибка{% elif message.tags == 'success' %}✓ Готово{% else %}ⓘ Информация{% endif %}</strong>
+        <div>{{ message }}</div>
+    </div>
+{% endfor %}
+</div>
+<main>{% block content %}{% endblock %}</main>
 </body>
 </html>

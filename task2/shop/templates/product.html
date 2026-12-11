@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Тропа — {{ product.product_name }}{% endblock %}
+{% block content %}
+<h1>{{ product.product_name }}</h1>
+<div class="detail">
+    <img class="product-pic" src="{% static product.image_file %}" alt="{{ product.product_name }}">
+    <div>Производитель: {{ product.manufacturer.manufacturer_name }}</div>
+    <div>Категория: {{ product.subcategory.category.category_name }}</div>
+    <div>Материал: {{ product.material }}</div>
+    <div>Описание: {{ product.description }}</div>
+    <div>Цена с учётом скидки: <b>{{ product.price|floatformat:2 }} ₽</b></div>
+</div>
+<h2>Доступные исполнения</h2>
+<ul>{% for stock in stocks %}<li>{{ stock.variant.variant_name }}: {{ stock.available_quantity }} шт.</li>{% endfor %}</ul>
+<form method="post" class="actions">
+    {% csrf_token %}
+    <label>Исполнение
+        <select name="stock_id" required>
+            <option value="">Выберите исполнение</option>
+            {% for stock in stocks %}<option value="{{ stock.pk }}" {% if stock.available_quantity == 0 %}disabled{% endif %}>{{ stock.variant.variant_name }} — {{ stock.available_quantity }} шт.</option>{% endfor %}
+        </select>
+    </label>
+    <label>Количество <input type="number" name="quantity" value="1" min="1" step="1" required></label>
+    <button type="submit" class="accent" {% if product.count == 0 %}disabled{% endif %}>Добавить в корзину</button>
+</form>
+<p><a href="{% url 'main' %}">Назад в каталог</a> · <a href="{% url 'cart' %}">Перейти в корзину</a></p>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}Тропа — оформление заказа{% endblock %}
+{% block content %}
+<h1>Корзина</h1>
+{% if rows %}
+<div class="table-wrap"><table>
+    <thead><tr><th>Товар</th><th>Исполнение</th><th>Цена</th><th>Количество</th><th>Сумма</th><th>Действие</th></tr></thead>
+    <tbody>{% for row in rows %}<tr>
+        <td>{{ row.stock.product.manufacturer.manufacturer_name }} — {{ row.stock.product.product_name }}</td>
+        <td>{{ row.stock.variant.variant_name }}<br>Остаток: {{ row.stock.available_quantity }}</td>
+        <td>{{ row.price|floatformat:2 }} ₽</td>
+        <td><form method="post">{% csrf_token %}
+            <input type="hidden" name="action" value="update"><input type="hidden" name="stock_id" value="{{ row.stock.pk }}">
+            <input type="number" name="quantity" value="{{ row.quantity }}" min="1" max="{{ row.stock.available_quantity }}" step="1" required aria-label="Количество: {{ row.stock.product.product_name }}">
+            <button type="submit">Изменить</button>
+        </form></td>
+        <td>{{ row.subtotal|floatformat:2 }} ₽</td>
+        <td><form method="post">{% csrf_token %}<input type="hidden" name="action" value="remove"><input type="hidden" name="stock_id" value="{{ row.stock.pk }}"><button type="submit">Убрать</button></form></td>
+    </tr>{% endfor %}</tbody>
+</table></div>
+<p><b>Итого: {{ total|floatformat:2 }} ₽</b></p>
+<p>Заказ будет оформлен на {{ shop_user.full_name }}. Учебная дата заказа: 01.06.2027.</p>
+<form method="post" class="actions">{% csrf_token %}
+    <button type="submit" name="action" value="checkout" class="accent">Подтвердить заказ</button>
+    <button type="submit" name="action" value="clear">Отказаться от заказа</button>
+</form>
+{% else %}<p>Корзина пуста. Выберите товары в каталоге.</p>{% endif %}
+<p><a href="{% url 'main' %}">Назад в каталог</a></p>
+{% endblock %}

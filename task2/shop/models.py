@@ -130,6 +130,18 @@ class User(models.Model):
     login = models.TextField(blank=True, null=True)
     role = models.ForeignKey(Role, models.DO_NOTHING, blank=True, null=True)
 
+    @property
+    def full_name(self):
+        return ' '.join(part for part in [self.last_name, self.first_name, self.patronymic] if part)
+
+    @property
+    def is_staff(self):
+        return self.role.role_name in ('Менеджер', 'Администратор') if self.role else False
+
+    @property
+    def is_admin(self):
+        return self.role.role_name == 'Администратор' if self.role else False
+
     class Meta:
         managed = False
         db_table = 'Users'
