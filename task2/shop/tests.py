@@ -42,11 +42,11 @@ class ShopTests(unittest.TestCase):
     def test_guest_catalog_and_access(self):
         response = self.client.get('/')
         self.assertEqual(response.status_code, 200)
-        self.assertNotContainsText(response, 'id="filters"')
+        self.assert_not_contains_text(response, 'id="filters"')
         for url in ['/cart/', '/products/2/']:
             self.assertEqual(self.client.get(url).url, '/login/')
 
-    def assertNotContainsText(self, response, text):
+    def assert_not_contains_text(self, response, text):
         self.assertNotIn(text, response.content.decode())
 
     def test_login_unknown_and_full_name(self):
@@ -65,7 +65,7 @@ class ShopTests(unittest.TestCase):
         category = Product.objects.get(pk=2).subcategory.category_id
         response = self.client.get('/', {'q': 'ПРОЧНЫЙ', 'category': category, 'sort': 'price_desc'}, headers={'X-Requested-With': 'XMLHttpRequest'})
         self.assertIn('Рюкзак Тест', response.content.decode())
-        self.assertNotContainsText(response, '<html')
+        self.assert_not_contains_text(response, '<html')
         response = self.client.get('/', {'q': 'не существующий товар', 'category': category, 'sort': 'price_desc'})
         self.assertIn('Товары не найдены', response.content.decode())
         self.assertIn('value="price_desc" selected', response.content.decode())
@@ -175,8 +175,8 @@ class ShopTests(unittest.TestCase):
         response = self.client.get(f'/orders/{order.pk}/')
         self.assertIn('Итого:', response.content.decode())
         self.assertIn('Рюкзак Тест', response.content.decode())
-        self.assertNotContainsText(response, 'Сохранить дату')
-        self.assertNotContainsText(response, 'Удалить позицию')
+        self.assert_not_contains_text(response, 'Сохранить дату')
+        self.assert_not_contains_text(response, 'Удалить позицию')
 
     def test_manager_cannot_edit_date_or_delete_line_even_by_direct_url(self):
         self.login('o.nosova')
